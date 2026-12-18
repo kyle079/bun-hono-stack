@@ -61,7 +61,7 @@ Other commands: `bun run check` (Biome, writes fixes), `bun run check-types`, `b
 
 Cloudflare Workers: one Worker serves the API (`/api/*`, `/health`) and the built web app as static assets, with client routes falling back to `index.html`. Postgres is Neon, reached through Hyperdrive.
 
-`.github/workflows/deploy.yml` deploys on every push to `main`: tests, build, `db:migrate` against Neon, then `wrangler deploy`. It needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `DATABASE_URL`. To deploy by hand: `bun run deploy`.
+`.github/workflows/deploy.yml` deploys on every push to `main`: tests, build, `db:migrate` against Neon, then `wrangler deploy`. It runs once the repository variable `CLOUDFLARE_ACCOUNT_ID` is set, and needs the secrets `CLOUDFLARE_API_TOKEN` and `DATABASE_URL`. First-time setup: create a Hyperdrive config for your database and put its id in `wrangler.jsonc`, set your workers.dev URL in its `vars`, and set the two Worker secrets. To deploy by hand: `bun run deploy`.
 
 ## MCP
 

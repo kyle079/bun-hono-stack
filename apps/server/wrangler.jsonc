@@ -1,6 +1,6 @@
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
-	"name": "knowledge-graph",
+	"name": "bun-hono-stack",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-12-17",
 	"compatibility_flags": ["nodejs_compat"],
@@ -16,14 +16,16 @@
 	"hyperdrive": [
 		{
 			"binding": "HYPERDRIVE",
-			"id": "846bcd6c32f24343afd8a63ac601a3e1",
+			// Create with `wrangler hyperdrive create` against your Postgres (direct,
+			// not pooled, connection string) and paste its id here.
+			"id": "<hyperdrive-id>",
 			// Used by `wrangler dev`: the Docker Postgres from `bun run db:start`.
 			"localConnectionString": "postgresql://postgres:password@localhost:5432/bun-hono-stack"
 		}
 	],
 	"vars": {
-		"BETTER_AUTH_URL": "https://knowledge-graph.kyle079.workers.dev",
-		"CORS_ORIGIN": "https://knowledge-graph.kyle079.workers.dev"
+		"BETTER_AUTH_URL": "https://bun-hono-stack.<your-subdomain>.workers.dev",
+		"CORS_ORIGIN": "https://bun-hono-stack.<your-subdomain>.workers.dev"
 	}
 	// Secrets (wrangler secret put): BETTER_AUTH_SECRET, ALLOWED_EMAILS.
 	// Local values go in apps/server/.dev.vars.

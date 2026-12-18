@@ -92,11 +92,18 @@ Not enforced; keep to it in review:
 
 ## 8. Database
 
-The template ships no migrations and no seed data. `packages/db/drizzle.config.ts` writes migrations to `packages/db/src/migrations/`, which does not exist until you generate it. Apply schema changes with whichever process you choose:
+Migrations live in `packages/db/src/migrations/` and are committed. The first one enables pgvector.
 
-- `bun run db:push` pushes the current schema straight to the database (quick, for local development).
-- `bun run db:generate` writes SQL migrations and `bun run db:migrate` applies them. Commit the generated migrations if you adopt this flow.
+- `bun run db:generate` writes a SQL migration from schema changes; review and commit it.
+- `bun run db:migrate` applies pending migrations. The deploy workflow runs it against production before `wrangler deploy`.
+- `bun run db:push` pushes the schema straight to a local database without a migration (scratch work only).
 - `bun run db:studio` opens Drizzle Studio.
-- Local Postgres: `bun run db:start`, `db:watch` (foreground), `db:stop`, `db:down`.
+- Local Postgres (17 with pgvector): `bun run db:start`, `db:watch` (foreground), `db:stop`, `db:down`.
+
+Every table that holds user data has a `user_id` column referencing `user.id`, and every route and MCP tool filters by the signed-in user (or the token's user).
 
 Better Auth tables live in `packages/db/src/schema/auth.ts`. After changing auth plugins or options, run `bun run auth:generate` and review the diff.
+
+## 9. MCP
+
+`apps/server/src/routes/mcp.ts` builds an MCP server per request for the token's user. Register a resource's read tools under the `read` scope and anything that creates, changes or deletes under `write`. Tokens are managed in `apps/server/src/routes/mcp-tokens.ts` and need a browser session.

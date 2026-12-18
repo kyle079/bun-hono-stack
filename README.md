@@ -3,9 +3,9 @@
 A TypeScript stack where each thing is defined once and everything else is derived from it: Drizzle tables produce the Zod schemas, Hono routes produce the typed client, and the web app uses both.
 
 - Bun (runtime and package manager), Turborepo, Biome
-- `apps/server`: Hono API, Hono RPC, Better Auth (email/password, optional SSO)
+- `apps/server`: Hono API on Cloudflare Workers, Hono RPC, Better Auth (email/password), MCP endpoint with scoped tokens
 - `apps/web`: React, Vite, TanStack Router/Query/Table/Form, shadcn primitives, Tailwind
-- `packages/db`: Drizzle schema and Postgres
+- `packages/db`: Drizzle schema and migrations; Neon Postgres with pgvector, reached through Cloudflare Hyperdrive
 
 <!-- template:start -->
 ## Create a project
@@ -21,7 +21,7 @@ This creates `./my-app` in the directory you run it from. The create step downlo
 <!-- template:end -->
 ## Setup
 
-Requires [Bun](https://bun.sh) and Docker (for local Postgres).
+Requires [Bun](https://bun.sh) and Docker (for local Postgres). Deploys use [Wrangler](https://developers.cloudflare.com/workers/wrangler/), installed as a dev dependency.
 
 ```bash
 bun install
@@ -31,19 +31,27 @@ Theme tokens are switched in `apps/web/src/index.css`; see [CONVENTIONS.md](CONV
 
 ## Environment
 
-Each app declares its variables in `.env.schema` (validated and typed by [varlock](https://varlock.dev)); `bun install` generates the typed `src/env.ts` files. Local defaults for the URLs and the database are in the schema. Create `apps/server/.env` with the one value that has no default:
+The Worker's settings live in `apps/server/wrangler.jsonc` (Hyperdrive binding, public URLs). Secrets are set with `wrangler secret put`:
+
+- `BETTER_AUTH_SECRET`: at least 32 random characters.
+- `ALLOWED_EMAILS`: comma-separated emails allowed to create an account. Sign-up is refused for anyone else.
+
+For local development create `apps/server/.dev.vars` (git-ignored):
 
 ```
 BETTER_AUTH_SECRET=<at least 32 random characters>
+BETTER_AUTH_URL=http://localhost:3000
+CORS_ORIGIN=http://localhost:3001
+ALLOWED_EMAILS=you@example.com
 ```
 
-The `SSO_*` variables are optional and blank by default. Fill in `SSO_DOMAIN`, `SSO_ISSUER`, `SSO_CLIENT_ID` and `SSO_CLIENT_SECRET` to register an OIDC provider. Real `.env` files are git-ignored.
+`wrangler dev` connects to the local Docker Postgres through the Hyperdrive `localConnectionString`. drizzle-kit reads `DATABASE_URL` from `packages/db/.env.schema` (override it in `packages/db/.env`).
 
 ## Run locally
 
 ```bash
-bun run db:start     # Postgres in Docker on port 5432
-bun run db:push      # apply the schema (there are no migrations or seed data)
+bun run db:start     # Postgres 17 + pgvector in Docker on port 5432
+bun run db:migrate   # apply the migrations in packages/db/src/migrations
 bun run dev          # web on http://localhost:3001, API on http://localhost:3000
 ```
 
@@ -51,19 +59,13 @@ Other commands: `bun run check` (Biome, writes fixes), `bun run check-types`, `b
 
 ## Production
 
-One container: the Hono server serves the built web app and the API from the same origin.
+Cloudflare Workers: one Worker serves the API (`/api/*`, `/health`) and the built web app as static assets, with client routes falling back to `index.html`. Postgres is Neon, reached through Hyperdrive.
 
-```bash
-docker build -t bun-hono-stack .
-docker run -p 3000:3000 \
-  -e DATABASE_URL=postgresql://user:password@host:5432/dbname \
-  -e BETTER_AUTH_SECRET=<32+ characters> \
-  -e BETTER_AUTH_URL=https://app.example.com \
-  -e CORS_ORIGIN=https://app.example.com \
-  bun-hono-stack
-```
+`.github/workflows/deploy.yml` deploys on every push to `main`: tests, build, `db:migrate` against Neon, then `wrangler deploy`. It runs once the repository variable `CLOUDFLARE_ACCOUNT_ID` is set, and needs the secrets `CLOUDFLARE_API_TOKEN` and `DATABASE_URL`. First-time setup: create a Hyperdrive config for your database and put its id in `wrangler.jsonc`, set your workers.dev URL in its `vars`, and set the two Worker secrets. To deploy by hand: `bun run deploy`.
 
-`BETTER_AUTH_URL` and `CORS_ORIGIN` are the public URL of the container, over HTTPS (auth cookies are `Secure`). The image does not run migrations; apply your schema to the database separately.
+## MCP
+
+`/api/mcp` is a Streamable HTTP MCP endpoint. Create a token on the **MCP access** page and send it as `Authorization: Bearer <token>`. A token with `read` sees only the read tools; `write` adds the tools that create, change or delete data. Tokens are stored hashed and can be revoked at any time. When you add a resource, register its tools in `apps/server/src/routes/mcp.ts` under the matching scope.
 
 ## Conventions
 

@@ -8,8 +8,8 @@ This file is the single source of rules for bun-hono-stack. If code and this fil
 apps/server/src/
   index.ts                 Hono app; exports AppType and the default app
   routes/<resource>.ts     one Hono router per resource (+ <resource>.test.ts)
-  middleware/              Hono middleware (require-session.ts)
-  lib/                     auth.ts (Better Auth), db.ts (client), env.ts (generated)
+  middleware/              with-request-context.ts (per-request db + auth), require-session.ts
+  lib/                     auth.ts (createAuth), bindings.ts (Worker env), password.ts, mcp-token.ts
 apps/web/src/
   routes/                  TanStack Router file routes; thin, they wire a feature to a URL
     _public/               layout with the public header (/, /login)
@@ -63,7 +63,7 @@ If a type cannot be derived from one of these, the source of truth is missing a 
 - **Service, repository or controller layers.** A route handler queries Drizzle directly. A wrapper that forwards to Drizzle is a second definition of every query. Extract a function only when two routes need the same non-trivial logic.
 - **Barrel files** (a file that only re-exports). Import from the file that defines the thing.
 - **`helpers/`, `common/`, `utils/` folders.** They collect unrelated code. Name the file after what it does.
-- **Default exports.** Named exports only, so renames are tracked and imports are greppable. Exceptions are files a tool loads by convention: `*.config.ts` and the server entry `apps/server/src/index.ts`, which Bun serves.
+- **Default exports.** Named exports only, so renames are tracked and imports are greppable. Exceptions are files a tool loads by convention: `*.config.ts` and the server entry `apps/server/src/index.ts`, the Worker entry Wrangler loads.
 - **Premature sharing.** Code used by one feature stays in that feature's folder. Move it to a shared location (`components/`, `lib/`) when a second feature needs it.
 - **Wrong-way imports.** Dependencies point `apps/web` -> `apps/server` (the `AppType` type only) -> `packages/db`. `packages/db` imports nothing from the apps; `apps/server` never imports from `apps/web`.
 
@@ -92,11 +92,18 @@ Not enforced; keep to it in review:
 
 ## 8. Database
 
-The template ships no migrations and no seed data. `packages/db/drizzle.config.ts` writes migrations to `packages/db/src/migrations/`, which does not exist until you generate it. Apply schema changes with whichever process you choose:
+Migrations live in `packages/db/src/migrations/` and are committed. The first one enables pgvector.
 
-- `bun run db:push` pushes the current schema straight to the database (quick, for local development).
-- `bun run db:generate` writes SQL migrations and `bun run db:migrate` applies them. Commit the generated migrations if you adopt this flow.
+- `bun run db:generate` writes a SQL migration from schema changes; review and commit it.
+- `bun run db:migrate` applies pending migrations. The deploy workflow runs it against production before `wrangler deploy`.
+- `bun run db:push` pushes the schema straight to a local database without a migration (scratch work only).
 - `bun run db:studio` opens Drizzle Studio.
-- Local Postgres: `bun run db:start`, `db:watch` (foreground), `db:stop`, `db:down`.
+- Local Postgres (17 with pgvector): `bun run db:start`, `db:watch` (foreground), `db:stop`, `db:down`.
+
+Every table that holds user data has a `user_id` column referencing `user.id`, and every route and MCP tool filters by the signed-in user (or the token's user).
 
 Better Auth tables live in `packages/db/src/schema/auth.ts`. After changing auth plugins or options, run `bun run auth:generate` and review the diff.
+
+## 9. MCP
+
+`apps/server/src/routes/mcp.ts` builds an MCP server per request for the token's user. Register a resource's read tools under the `read` scope and anything that creates, changes or deletes under `write`. Tokens are managed in `apps/server/src/routes/mcp-tokens.ts` and need a browser session.

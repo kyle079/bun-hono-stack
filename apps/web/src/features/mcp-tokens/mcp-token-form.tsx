@@ -11,11 +11,6 @@ import { Label } from "@/components/ui/label";
 
 type McpTokenFormValues = z.input<typeof mcpTokenInsertSchema>;
 
-const scopeHelp = {
-	read: "List and read your data",
-	write: "Create, change and delete your data",
-} satisfies Record<(typeof mcpScopes)[number], string>;
-
 export function McpTokenForm({
 	onSubmit,
 }: {
@@ -45,7 +40,6 @@ export function McpTokenForm({
 						<Label htmlFor={field.name}>Name</Label>
 						<Input
 							id={field.name}
-							placeholder="Claude on my laptop"
 							value={field.state.value}
 							onBlur={field.handleBlur}
 							onChange={(e) => field.handleChange(e.target.value)}
@@ -77,13 +71,7 @@ export function McpTokenForm({
 										)
 									}
 								/>
-								<span>
-									<span className="font-medium">{scope}</span>
-									<span className="text-muted-foreground">
-										{" "}
-										{scopeHelp[scope]}
-									</span>
-								</span>
+								<span className="font-medium">{scope}</span>
 							</label>
 						))}
 						{field.state.meta.errors.map((error) => (

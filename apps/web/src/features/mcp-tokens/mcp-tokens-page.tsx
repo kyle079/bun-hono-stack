@@ -36,13 +36,9 @@ export function McpTokensPage() {
 		<div className="container mx-auto grid max-w-4xl gap-6 px-4 py-6">
 			<Card>
 				<CardHeader>
-					<CardTitle>Connect an MCP client</CardTitle>
+					<CardTitle>MCP endpoint</CardTitle>
 				</CardHeader>
-				<CardContent className="space-y-3 text-sm">
-					<p>
-						Add this URL as a remote MCP server (Streamable HTTP) and send a
-						token below as <code>Authorization: Bearer &lt;token&gt;</code>.
-					</p>
+				<CardContent>
 					<Input readOnly value={endpoint} onFocus={(e) => e.target.select()} />
 				</CardContent>
 			</Card>
@@ -54,9 +50,7 @@ export function McpTokensPage() {
 				<CardContent className="space-y-4">
 					{newToken ? (
 						<div className="border-primary space-y-2 border p-3 text-sm">
-							<p className="font-medium">
-								Copy this token now. It will not be shown again.
-							</p>
+							<p className="font-medium">Shown once. Copy it now.</p>
 							<Input
 								readOnly
 								value={newToken}

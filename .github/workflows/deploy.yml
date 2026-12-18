@@ -1,0 +1,31 @@
+name: Deploy
+
+# Applies database migrations to Neon, then deploys the Worker and the web app
+# to Cloudflare. Needs repository secrets CLOUDFLARE_API_TOKEN (Workers edit
+# permission), CLOUDFLARE_ACCOUNT_ID and DATABASE_URL (direct Neon URL).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run build
+      - run: bun run --cwd packages/db db:migrate
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: bun run --cwd apps/server deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

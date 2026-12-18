@@ -8,8 +8,8 @@ This file is the single source of rules for bun-hono-stack. If code and this fil
 apps/server/src/
   index.ts                 Hono app; exports AppType and the default app
   routes/<resource>.ts     one Hono router per resource (+ <resource>.test.ts)
-  middleware/              Hono middleware (require-session.ts)
-  lib/                     auth.ts (Better Auth), db.ts (client), env.ts (generated)
+  middleware/              with-request-context.ts (per-request db + auth), require-session.ts
+  lib/                     auth.ts (createAuth), bindings.ts (Worker env), password.ts, mcp-token.ts
 apps/web/src/
   routes/                  TanStack Router file routes; thin, they wire a feature to a URL
     _public/               layout with the public header (/, /login)
@@ -63,7 +63,7 @@ If a type cannot be derived from one of these, the source of truth is missing a 
 - **Service, repository or controller layers.** A route handler queries Drizzle directly. A wrapper that forwards to Drizzle is a second definition of every query. Extract a function only when two routes need the same non-trivial logic.
 - **Barrel files** (a file that only re-exports). Import from the file that defines the thing.
 - **`helpers/`, `common/`, `utils/` folders.** They collect unrelated code. Name the file after what it does.
-- **Default exports.** Named exports only, so renames are tracked and imports are greppable. Exceptions are files a tool loads by convention: `*.config.ts` and the server entry `apps/server/src/index.ts`, which Bun serves.
+- **Default exports.** Named exports only, so renames are tracked and imports are greppable. Exceptions are files a tool loads by convention: `*.config.ts` and the server entry `apps/server/src/index.ts`, the Worker entry Wrangler loads.
 - **Premature sharing.** Code used by one feature stays in that feature's folder. Move it to a shared location (`components/`, `lib/`) when a second feature needs it.
 - **Wrong-way imports.** Dependencies point `apps/web` -> `apps/server` (the `AppType` type only) -> `packages/db`. `packages/db` imports nothing from the apps; `apps/server` never imports from `apps/web`.
 

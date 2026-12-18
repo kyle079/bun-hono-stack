@@ -1,51 +1,52 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
-import { sso } from "@better-auth/sso";
+import type { Database } from "@bun-hono-stack/db";
 import * as schema from "@bun-hono-stack/db/schema/auth";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 
-import { db } from "./db";
-import { ENV } from "./env";
+import type { Bindings } from "./bindings";
+import { hashPassword, verifyPassword } from "./password";
 
-const oidcConfigured =
-	ENV.SSO_DOMAIN &&
-	ENV.SSO_ISSUER &&
-	ENV.SSO_CLIENT_ID &&
-	ENV.SSO_CLIENT_SECRET;
+// Built per request: the database client is tied to the request's Hyperdrive
+// connection, which a Worker cannot share across requests.
+export function createAuth(env: Bindings, db: Database) {
+	const allowedEmails = env.ALLOWED_EMAILS.split(",")
+		.map((email) => email.trim().toLowerCase())
+		.filter(Boolean);
 
-export const auth = betterAuth({
-	database: drizzleAdapter(db, { provider: "pg", schema }),
-	trustedOrigins: [ENV.CORS_ORIGIN],
-	emailAndPassword: { enabled: true },
-	secret: ENV.BETTER_AUTH_SECRET,
-	baseURL: ENV.BETTER_AUTH_URL,
-	advanced: {
-		defaultCookieAttributes: {
-			sameSite: "none",
-			secure: true,
-			httpOnly: true,
+	return betterAuth({
+		database: drizzleAdapter(db, { provider: "pg", schema }),
+		trustedOrigins: [env.CORS_ORIGIN],
+		emailAndPassword: {
+			enabled: true,
+			password: { hash: hashPassword, verify: verifyPassword },
 		},
-	},
-	plugins: [
-		admin(),
-		sso({
-			defaultSSO: oidcConfigured
-				? [
-						{
-							providerId: ENV.SSO_PROVIDER_ID || "oidc",
-							domain: ENV.SSO_DOMAIN as string,
-							oidcConfig: {
-								issuer: ENV.SSO_ISSUER as string,
-								discoveryEndpoint: `${ENV.SSO_ISSUER}/.well-known/openid-configuration`,
-								pkce: true,
-								clientId: ENV.SSO_CLIENT_ID as string,
-								clientSecret: ENV.SSO_CLIENT_SECRET as string,
-							},
-						},
-					]
-				: [],
-		}),
-	],
-});
+		secret: env.BETTER_AUTH_SECRET,
+		baseURL: env.BETTER_AUTH_URL,
+		advanced: {
+			defaultCookieAttributes: {
+				sameSite: "none",
+				secure: true,
+				httpOnly: true,
+			},
+		},
+		databaseHooks: {
+			user: {
+				create: {
+					before: async (user) => {
+						if (!allowedEmails.includes(user.email.toLowerCase())) {
+							throw new APIError("FORBIDDEN", {
+								message: "Sign-up is closed for this email.",
+							});
+						}
+					},
+				},
+			},
+		},
+		plugins: [admin()],
+	});
+}
 
-export type Session = typeof auth.$Infer.Session;
+export type Auth = ReturnType<typeof createAuth>;
+export type Session = Auth["$Infer"]["Session"];

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BoxesIcon, ListIcon } from "lucide-react";
+import { BoxesIcon, KeyRoundIcon, ListIcon } from "lucide-react";
 import type * as React from "react";
 
 import { type NavItem, NavMain } from "@/components/nav-main";
@@ -16,7 +16,10 @@ import {
 } from "@/components/ui/sidebar";
 
 // The one place nav entries are defined. `items` makes an entry a collapsible group.
-const navItems: NavItem[] = [{ title: "Items", icon: ListIcon, to: "/items" }];
+const navItems: NavItem[] = [
+	{ title: "Items", icon: ListIcon, to: "/items" },
+	{ title: "MCP access", icon: KeyRoundIcon, to: "/mcp-tokens" },
+];
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
 	return (
